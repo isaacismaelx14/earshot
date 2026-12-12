@@ -1,0 +1,56 @@
+name: Bug report
+description: Something doesn't work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for the report. Please don't attach real recordings or transcripts of other people.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start a recording with ...
+        2. ...
+  - type: input
+    id: version
+    attributes:
+      label: Earshot version
+      placeholder: "0.1.0 (Earshot › About Earshot)"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version and Mac
+      placeholder: "macOS 26.1, MacBook Air M2"
+    validations:
+      required: true
+  - type: dropdown
+    id: audio
+    attributes:
+      label: Audio setup
+      options:
+        - Mac speakers and built-in microphone
+        - Headphones
+        - USB or external microphone
+        - Bluetooth headset
+        - Other
+  - type: input
+    id: app
+    attributes:
+      label: Meeting app
+      placeholder: "Zoom, Teams, Google Meet in Chrome, ..."
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or terminal output
+      description: Output of `meet` commands, or anything relevant from Console.app.
+      render: text

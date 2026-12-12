@@ -1,0 +1,118 @@
+name: Release
+
+# Push a tag like v0.2.0 to build, package and publish a release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to (re)build, e.g. v0.1.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      # Optional: with these secrets the app is signed with Developer ID and notarized,
+      # so it opens without any Gatekeeper warning. Without them it is signed ad-hoc.
+      DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+      DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+      NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+      NOTARY_PASSWORD: ${{ secrets.NOTARY_PASSWORD }}
+      NOTARY_TEAM_ID: ${{ secrets.NOTARY_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Read the version from the tag
+        run: echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      - name: Test
+        run: swift test
+
+      - name: Import the Developer ID certificate
+        if: env.DEVELOPER_ID_P12 != ''
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          echo "$DEVELOPER_ID_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -P "$DEVELOPER_ID_P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" | awk -F'"' '/Developer ID Application/ { print $2; exit }')"
+          echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+
+      - name: Build the app
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          # No certificate: sign ad-hoc rather than looking for a local one.
+          export SIGN_IDENTITY="${SIGN_IDENTITY:--}"
+          ./scripts/bundle-app.sh
+
+      - name: Notarize the app
+        if: env.DEVELOPER_ID_P12 != '' && env.NOTARY_APPLE_ID != ''
+        run: |
+          ditto -c -k --keepParent build/Earshot.app "$RUNNER_TEMP/Earshot.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/Earshot.zip" --wait \
+            --apple-id "$NOTARY_APPLE_ID" --password "$NOTARY_PASSWORD" --team-id "$NOTARY_TEAM_ID"
+          xcrun stapler staple build/Earshot.app
+
+      - name: Package
+        run: |
+          export SIGN_IDENTITY="${SIGN_IDENTITY:--}"
+          ./scripts/package-release.sh
+
+      - name: Notarize the disk image
+        if: env.DEVELOPER_ID_P12 != '' && env.NOTARY_APPLE_ID != ''
+        run: |
+          DMG="dist/Earshot-$VERSION.dmg"
+          codesign --force --sign "$SIGN_IDENTITY" --timestamp "$DMG"
+          xcrun notarytool submit "$DMG" --wait \
+            --apple-id "$NOTARY_APPLE_ID" --password "$NOTARY_PASSWORD" --team-id "$NOTARY_TEAM_ID"
+          xcrun stapler staple "$DMG"
+          (cd dist && shasum -a 256 Earshot-* meet-* > SHA256SUMS.txt)
+
+      - name: Write the release notes
+        run: |
+          if [[ -n "$DEVELOPER_ID_P12" ]]; then
+            OPEN_NOTE="The app is signed and notarized by Apple, so it opens normally."
+          else
+            OPEN_NOTE="This build is not notarized by Apple yet. The first time, macOS will say it cannot verify Earshot: open **System Settings › Privacy & Security**, scroll down and click **Open Anyway**. You only do this once."
+          fi
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          ## Install
+
+          1. Download **Earshot-$VERSION.dmg** below.
+          2. Open it and drag **Earshot** to **Applications**.
+          3. Open Earshot from Applications.
+
+          $OPEN_NOTE
+
+          Requires macOS 14.2 or later on Apple silicon. Live captions need macOS 26.
+          The first transcription downloads the speech models once (about 1.5 GB), then everything runs offline.
+
+          The command line tool is in **meet-$VERSION-macos-arm64.tar.gz**. Checksums are in **SHA256SUMS.txt**.
+          EOF
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "Earshot $VERSION" \
+              --notes-file "$RUNNER_TEMP/notes.md" --generate-notes --verify-tag
+          fi

@@ -2,9 +2,26 @@
   <img src="docs/images/banner.png" alt="Earshot: Hear it. Read it. Keep it on your Mac." width="720">
 </p>
 
+<p align="center">
+  <a href="https://github.com/isaacismaelx14/earshot/releases/latest"><img src="https://img.shields.io/github/v/release/isaacismaelx14/earshot?label=download&color=4B86C9" alt="Latest release"></a>
+  <a href="https://github.com/isaacismaelx14/earshot/actions/workflows/ci.yml"><img src="https://github.com/isaacismaelx14/earshot/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/macOS-14.2%2B-black?logo=apple" alt="macOS 14.2+">
+  <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/isaacismaelx14/earshot?color=A8EBD9" alt="MIT license"></a>
+</p>
+
 # Earshot
 
 Private call transcription for macOS. It records your microphone and the other apps' audio, then writes the transcript on your Mac. No cloud, no accounts, free.
+
+<p align="center">
+  <a href="https://github.com/isaacismaelx14/earshot/releases/latest"><b>⬇ Download Earshot for Mac</b></a>
+  &nbsp;·&nbsp; Apple silicon, macOS 14.2 or later
+</p>
+
+<p align="center">
+  <img src="docs/images/live.png" alt="Live captions while recording a call" width="860">
+</p>
 
 ## Why
 
@@ -47,7 +64,15 @@ The first transcription downloads the models once, then works offline:
 
 ## Install
 
-Earshot is built from source for now.
+1. Download **Earshot-x.y.z.dmg** from the [latest release](https://github.com/isaacismaelx14/earshot/releases/latest).
+2. Open it and drag **Earshot** to **Applications**.
+3. Open Earshot from Applications.
+
+Releases aren't notarized by Apple yet, so the first time macOS says it can't verify Earshot. Open **System Settings › Privacy & Security**, scroll down and click **Open Anyway**. You only do this once per version.
+
+The `meet` command line tool is in the same release, as `meet-x.y.z-macos-arm64.tar.gz`.
+
+### Build from source
 
 ```bash
 git clone https://github.com/isaacismaelx14/earshot.git
@@ -120,6 +145,7 @@ Sources/meet             the command line tool.
 
 ## Roadmap
 
+- Notarized releases, so the app opens without a Gatekeeper prompt.
 - Speaker names from the meeting app's own captions, read through Accessibility. Opt-in, and still on your Mac.
 
 ## Contributing
