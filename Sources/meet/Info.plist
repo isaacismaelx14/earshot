@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>dev.local.meeting-transcriber</string>
+    <key>CFBundleName</key>
+    <string>meet</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Shows live captions, recognized on this Mac.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Records your side of the meeting for local transcription.</string>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>Records the meeting audio playing on this Mac for local transcription.</string>
+</dict>
+</plist>

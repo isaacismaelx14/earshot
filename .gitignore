@@ -1,0 +1,13 @@
+.build/
+.swiftpm/
+*.xcodeproj
+DerivedData/
+build/
+.codegraph/
+.DS_Store
+*.log
+# Local scratch: demo meetings, recordings and model caches never belong in the repo.
+scratch/
+tmp/
+Meetings/
+*.wav
