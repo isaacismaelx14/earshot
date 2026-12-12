@@ -2,6 +2,19 @@ import AppKit
 import SwiftUI
 
 struct SettingsView: View {
+    var body: some View {
+        TabView {
+            GeneralSettingsView()
+                .tabItem { Label("General", systemImage: "gearshape") }
+            VoicesSettingsView()
+                .frame(width: 460, height: 380)
+                .tabItem { Label("Voices", systemImage: "person.wave.2") }
+        }
+        .navigationTitle("Earshot Settings")
+    }
+}
+
+private struct GeneralSettingsView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -22,10 +35,23 @@ struct SettingsView: View {
                 }
 
                 Toggle(isOn: $model.echoCancellation) {
-                    Text("Cancel echo from speakers")
-                    Text("When the call plays on the Mac's speakers, Earshot records with the MacBook microphone and removes the call's echo. With headphones it uses your microphone as chosen.")
+                    HStack(spacing: 6) {
+                        Text("Cancel echo from speakers")
+                        Text("Beta")
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(.orange.opacity(0.2), in: Capsule())
+                            .foregroundStyle(.orange)
+                    }
+                    Text("When the call plays on the Mac's speakers, Earshot records with the MacBook microphone and removes the call's echo. It may mute the call's sound or fail in other ways.")
                 }
                 .disabled(model.isRecording)
+
+                if model.echoCancellation {
+                    Button("Report a Problem with Echo Cancellation…") { Feedback.open(.bug) }
+                        .buttonStyle(.link)
+                }
             }
             .labelStyle(.titleOnly)
 
@@ -41,10 +67,13 @@ struct SettingsView: View {
             } header: {
                 Text("Storage")
             }
+
+            Section {
+                LabeledContent("Version", value: AppVersion.current)
+            }
         }
         .formStyle(.grouped)
         .frame(width: 460)
         .fixedSize(horizontal: false, vertical: true)
-        .navigationTitle("Earshot Settings")
     }
 }

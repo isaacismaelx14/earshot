@@ -3,7 +3,6 @@ import SwiftUI
 
 struct MenuContentView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -13,8 +12,7 @@ struct MenuContentView: View {
                 if model.isRecording {
                     Task { await model.toggleRecording() }
                 } else {
-                    openWindow(id: WindowID.record)
-                    NSApp.activate(ignoringOtherApps: true)
+                    WindowRouter.shared.showMiniRecorder()
                 }
             } label: {
                 Label(
@@ -91,8 +89,7 @@ struct MenuContentView: View {
     }
 
     private func showLibrary() {
-        openWindow(id: WindowID.library)
-        NSApp.activate(ignoringOtherApps: true)
+        WindowRouter.shared.showLibrary()
     }
 }
 

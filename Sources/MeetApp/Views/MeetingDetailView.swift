@@ -73,6 +73,19 @@ struct MeetingDetailView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .overlay(alignment: .bottom) {
+            if let notice = model.notice {
+                Label(notice, systemImage: "checkmark.circle.fill")
+                    .font(.callout.weight(.medium))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(.regularMaterial, in: Capsule())
+                    .shadow(radius: 8, y: 2)
+                    .padding(.bottom, 20)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.smooth, value: model.notice)
         .navigationTitle(meeting.displayName)
         .toolbar {
             ToolbarItemGroup {
@@ -86,12 +99,22 @@ struct MeetingDetailView: View {
                     .help("Copy the whole transcript")
                 }
 
-                Button {
-                    Task { await model.transcribe(meeting.session) }
+                Menu {
+                    Section("Transcribe again in") {
+                        ForEach(Languages.all, id: \.code) { language in
+                            Button(language.name) {
+                                Task { await model.transcribe(meeting, inLanguage: language.code) }
+                            }
+                        }
+                    }
+                    Divider()
+                    Button("Report a Transcription Problem…") { Feedback.open(.transcription) }
                 } label: {
                     Label("Transcribe again", systemImage: "arrow.clockwise")
+                } primaryAction: {
+                    Task { await model.transcribe(meeting.session) }
                 }
-                .help("Transcribe again (replaces names and merges you made)")
+                .help("Transcribe again, or pick another language (replaces names and merges you made)")
                 .disabled(model.isBusy || (model.isRecording && isLive))
 
                 Button {

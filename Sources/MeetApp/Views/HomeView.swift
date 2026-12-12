@@ -191,6 +191,7 @@ private struct RecordingStage: View {
                 Text(statusText).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
+            LiveLanguageMenu()
             TimelineView(.periodic(from: since, by: 1)) { context in
                 Text(MeetingFormat.clock(context.date.timeIntervalSince(since)))
                     .font(.system(.title2, design: .rounded).weight(.medium).monospacedDigit())

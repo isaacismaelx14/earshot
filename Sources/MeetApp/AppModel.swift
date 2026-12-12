@@ -36,11 +36,12 @@ final class AppModel {
 
     private(set) var microphones: [AudioInputDevice] = []
 
-    /// Plays the meeting through Earshot so the microphone can cancel it as echo (for speakers).
-    /// On the Mac's speakers, record with the built-in mic and cancel the meeting's echo.
+    /// Beta: on the Mac's speakers, record with the built-in mic and cancel the meeting's echo.
+    /// Off by default; it can mute what you hear. A new key so earlier installs start off too.
     var echoCancellation: Bool {
-        didSet { defaults.set(echoCancellation, forKey: "automaticEchoCancellation") }
+        didSet { defaults.set(echoCancellation, forKey: Self.echoCancellationKey) }
     }
+    private static let echoCancellationKey = "echoCancellationBeta"
 
     /// Set when echo cancellation was on but couldn't start for this recording.
     private(set) var echoCancellationNotice: String?
@@ -57,6 +58,16 @@ final class AppModel {
     private(set) var liveMeetingId: String?
     private(set) var liveStatus: LiveStatus = .off
 
+    /// The language live captions use. `detected` when Earshot heard it rather than being told.
+    struct LiveLanguage: Equatable {
+        let code: String
+        let detected: Bool
+    }
+
+    /// `nil` while Earshot is still listening to detect it.
+    private(set) var liveLanguage: LiveLanguage?
+    private(set) var isDetectingLanguage = false
+
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private let files = SessionFiles()
     @ObservationIgnored private let voiceprints = JSONVoiceprintStore()
@@ -64,7 +75,8 @@ final class AppModel {
     @ObservationIgnored private var currentSession: RecordingSession?
     @ObservationIgnored private var continuingSession: RecordingSession?
     @ObservationIgnored private var transcriber: (language: String, instance: WhisperKitTranscriber)?
-    @ObservationIgnored private var captioner: (any LiveCaptioning)?
+    @ObservationIgnored private var liveFeed: LiveFeed?
+    @ObservationIgnored private var captionerLanguage = ""
     @ObservationIgnored private var captionSink: AsyncStream<CaptionUpdate>.Continuation?
     @ObservationIgnored private var captionBoard = CaptionBoard(labels: [:])
     @ObservationIgnored private var liveLoop: Task<Void, Never>?
@@ -73,7 +85,7 @@ final class AppModel {
         myName = defaults.string(forKey: "myName") ?? NSFullUserName()
         language = defaults.string(forKey: "language") ?? ""
         microphoneUID = defaults.string(forKey: "microphoneUID") ?? ""
-        echoCancellation = defaults.object(forKey: "automaticEchoCancellation") as? Bool ?? true
+        echoCancellation = defaults.bool(forKey: Self.echoCancellationKey)
         reload()
         refreshMicrophones()
     }
@@ -120,6 +132,9 @@ final class AppModel {
             phase = .failed("Microphone access denied. Allow it in System Settings › Privacy & Security › Microphone.")
             return
         }
+        // Detection loads the transcription model; never make it start a download mid-meeting.
+        let modelReady = await currentTranscriber(language: language).isModelDownloaded
+        guard !isRecording else { return }
         refreshMicrophones()
         let session = files.newSession()
         let continuing = options.continuing.flatMap { id in meetings.first { $0.id == id } }
@@ -127,9 +142,17 @@ final class AppModel {
         try? files.save(MeetingDetails(title: options.title, language: meetingLanguage), in: session)
 
         let (captionUpdates, captionSink) = AsyncStream<CaptionUpdate>.makeStream()
-        let captioner = Self.makeCaptioner(language: meetingLanguage.isEmpty ? language : meetingLanguage) {
-            captionSink.yield($0)
+        let chosenLanguage = meetingLanguage.isEmpty ? language : meetingLanguage
+        // With Auto-detect, captions start in the Mac's language until Earshot hears the meeting's.
+        captionerLanguage = chosenLanguage.isEmpty ? Self.macLanguage : chosenLanguage
+        let captioner = Self.makeCaptioner(language: captionerLanguage) { captionSink.yield($0) }
+        let detects = chosenLanguage.isEmpty && captioner != nil && modelReady
+        liveLanguage = detects ? nil : LiveLanguage(code: captionerLanguage, detected: false)
+        isDetectingLanguage = detects
+        let feed = LiveFeed(captioner: captioner, detectsLanguage: detects) { [weak self] speech in
+            Task { @MainActor in await self?.detectLiveLanguage(from: speech) }
         }
+        liveFeed = feed
         let levels = levels
         levels.reset()
         let setup = plannedAudioSetup()
@@ -137,7 +160,7 @@ final class AppModel {
             microphoneUID: setup.microphoneUID,
             echoCancellation: setup.echoCancellation,
             onSamples: { samples, track in
-                captioner?.ingest(samples, from: track)
+                feed.ingest(samples, from: track)
                 levels.record(samples, from: track)
             }
         )
@@ -240,6 +263,12 @@ final class AppModel {
 
     private(set) var focusedMeetingRequest: String?
 
+    /// The meeting a newly opened library window should show, once.
+    func takeFocusRequest() -> String? {
+        defer { focusedMeetingRequest = nil }
+        return focusedMeetingRequest
+    }
+
     func clearLastRecording() {
         lastRecordedMeetingId = nil
     }
@@ -258,6 +287,14 @@ final class AppModel {
     func rename(_ entry: MeetingEntry, to title: String) {
         try? files.save(MeetingDetails(title: title, language: entry.details.language), in: entry.session)
         reload()
+    }
+
+    /// Saves the meeting's language (empty means the app-wide setting) and transcribes it again in it.
+    func transcribe(_ entry: MeetingEntry, inLanguage language: String) async {
+        guard !isBusy else { return }
+        try? files.save(MeetingDetails(title: entry.details.title, language: language), in: entry.session)
+        reload()
+        await transcribe(entry.session)
     }
 
     /// Called when the app quits: closes the audio files so the recording stays readable.
@@ -282,7 +319,6 @@ final class AppModel {
         captions = []
         captionBoard = CaptionBoard(labels: [.microphone: displayName, .system: "Others"])
         liveMeetingId = meetingId
-        self.captioner = captioner
         captionSink = sink
         guard let captioner else {
             liveStatus = .unavailable("live captions need macOS 26 or later")
@@ -307,15 +343,69 @@ final class AppModel {
     }
 
     private func stopLive() {
-        let captioner = self.captioner
+        let captioner = liveFeed?.captioner
         let sink = captionSink
-        self.captioner = nil
+        liveFeed = nil
         captionSink = nil
         liveStatus = .off
+        isDetectingLanguage = false
         // Let the recognizer settle what it was still guessing, then close the stream.
         Task {
             await captioner?.stop()
             sink?.finish()
+        }
+    }
+
+    private static var macLanguage: String { Locale.current.language.languageCode?.identifier ?? "en" }
+
+    /// Listens to the first seconds of speech and switches the captions to that language.
+    private func detectLiveLanguage(from speech: [Float]) async {
+        guard let feed = liveFeed, isDetectingLanguage else { return }
+        let code = try? await currentTranscriber(language: language).detectLanguage(of: speech)
+        // The recording may have ended, or you may have picked a language meanwhile.
+        guard feed === liveFeed, isDetectingLanguage else { return }
+        isDetectingLanguage = false
+        guard let code else {
+            liveLanguage = LiveLanguage(code: captionerLanguage, detected: false)
+            return
+        }
+        liveLanguage = LiveLanguage(code: code, detected: true)
+        if code != captionerLanguage { switchCaptions(to: code) }
+    }
+
+    /// Sets the meeting's language while recording: captions switch now, and the transcript
+    /// uses it when you stop.
+    func changeLiveLanguage(to code: String) {
+        guard isRecording, let session = currentSession, !code.isEmpty else { return }
+        liveFeed?.stopDetecting()
+        isDetectingLanguage = false
+        liveLanguage = LiveLanguage(code: code, detected: false)
+        let title = files.details(of: session).title
+        try? files.save(MeetingDetails(title: title, language: code), in: session)
+        if code != captionerLanguage { switchCaptions(to: code) }
+    }
+
+    private func switchCaptions(to code: String) {
+        guard let feed = liveFeed, let sink = captionSink else { return }
+        let offset = feed.elapsed
+        guard let next = Self.makeCaptioner(language: code, onUpdate: { sink.yield($0.shifted(by: offset)) }) else { return }
+        let previous = feed.captioner
+        feed.captioner = nil
+        captionerLanguage = code
+        liveStatus = .preparing
+        Task { [weak self] in
+            await previous?.stop()
+            do {
+                try await next.prepare()
+                try await next.start()
+            } catch {
+                guard feed === self?.liveFeed else { return }
+                self?.liveStatus = .unavailable("\(error)")
+                return
+            }
+            guard let self, feed === liveFeed else { return await next.stop() }
+            feed.captioner = next
+            liveStatus = .listening
         }
     }
 
@@ -368,22 +458,71 @@ final class AppModel {
         guard updated != document else { return }
 
         let isExistingPerson = document.speakers.contains { $0.name == target } || knownVoices.contains(target)
+        var learnedVoice = false
         do {
             if !isExistingPerson, !TranscriptDocument.isAnonymous(target),
                let embedding = files.unknownSpeakers(of: entry.session)[speaker] {
                 try EnrollSpeaker(voiceprints: voiceprints).run(name: target, embedding: embedding)
+                learnedVoice = true
             }
             try files.save(updated, in: entry.session)
             try files.forgetUnknownSpeaker(speaker, in: entry.session)
         } catch {
             phase = .failed("Could not update the speaker: \(error.localizedDescription)")
+            return
+        }
+        reload()
+        if isExistingPerson {
+            showNotice("Merged \(speaker) into \(target).")
+        } else if learnedVoice {
+            showNotice("Saved as \(target). Earshot will recognize this voice next time.")
+        } else {
+            showNotice("Renamed to \(target).")
+        }
+    }
+
+    // MARK: Voice profiles
+
+    /// Renames a saved voice, and the person in every transcript where they appear.
+    func renameVoice(_ name: String, to newName: String) {
+        let target = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !target.isEmpty, target != name else { return }
+        editVoices({ VoiceprintEdits.renaming(name, to: target, in: $0) }, relabel: name, as: target)
+        showNotice("Renamed \(name) to \(target) in all meetings.")
+    }
+
+    /// Joins two saved voices that are the same person, keeping `target`'s name everywhere.
+    func mergeVoice(_ name: String, into target: String) {
+        editVoices({ VoiceprintEdits.merging(name, into: target, in: $0) }, relabel: name, as: target)
+        showNotice("Merged \(name) into \(target).")
+    }
+
+    /// Forgets a voice. Past transcripts keep the name; new meetings won't recognize it.
+    func deleteVoice(_ name: String) {
+        editVoices({ VoiceprintEdits.removing(name, from: $0) }, relabel: nil, as: nil)
+        showNotice("Forgot \(name)'s voice.")
+    }
+
+    private func editVoices(_ edit: ([Voiceprint]) -> [Voiceprint], relabel old: String?, as new: String?) {
+        do {
+            try voiceprints.replaceAll(with: edit(try voiceprints.all()))
+            if let old, let new {
+                for entry in meetings {
+                    guard let document = files.document(of: entry.session, me: displayName),
+                          document.speakers.contains(where: { $0.name == old })
+                    else { continue }
+                    try files.save(document.relabeling(old, as: new), in: entry.session)
+                }
+            }
+        } catch {
+            phase = .failed("Could not update the voices: \(error.localizedDescription)")
         }
         reload()
     }
 
     /// Names of every voice Earshot already recognizes.
     var knownVoices: [String] {
-        _ = meetings
+        _ = revision
         return ((try? voiceprints.all()) ?? []).map(\.name).sorted()
     }
 
@@ -403,11 +542,56 @@ final class AppModel {
 
     func reload() {
         meetings = (try? files.library()) ?? []
+        // Bumped on every reload: editing a transcript leaves `meetings` equal, and an equal
+        // value doesn't notify the views reading the transcript.
+        revision += 1
+    }
+
+    /// Changes whenever files on disk changed, for views that read transcripts or voices.
+    private(set) var revision = 0
+
+    /// A short confirmation shown after an edit, like naming a speaker.
+    private(set) var notice: String?
+    @ObservationIgnored private var noticeTask: Task<Void, Never>?
+
+    func showNotice(_ text: String) {
+        notice = text
+        noticeTask?.cancel()
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            self?.notice = nil
+        }
+    }
+
+    // MARK: Onboarding
+
+    /// Downloads the transcription model, and the live captions language when the Mac has them,
+    /// so the first recording doesn't wait for them.
+    func prepareModels() async throws {
+        try await currentTranscriber(language: language).prepare()
+        if let captioner = Self.makeCaptioner(language: language, onUpdate: { _ in }) {
+            try await captioner.prepare()
+        }
+    }
+
+    /// Adds the made-up sample meeting and returns its id, to open it.
+    @discardableResult
+    func addSampleMeeting() -> String? {
+        let session = files.newSession()
+        do {
+            try files.save(SampleMeeting.details, in: session)
+            try files.save(SampleMeeting.document(me: displayName), in: session)
+        } catch {
+            return nil
+        }
+        reload()
+        return session.directory.lastPathComponent
     }
 
 
     func document(for entry: MeetingEntry) -> TranscriptDocument? {
-        _ = meetings
+        _ = revision
         return files.document(of: entry.session, me: displayName)
     }
 

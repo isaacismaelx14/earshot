@@ -4,6 +4,7 @@ import SwiftUI
 
 struct LibraryView: View {
     @Environment(AppModel.self) private var model
+    @State private var columns = NavigationSplitViewVisibility.all
     @State private var selection: MeetingEntry.ID?
     @State private var player = SegmentPlayer()
     @State private var joining: (later: MeetingEntry, earlier: MeetingEntry)?
@@ -29,7 +30,7 @@ struct LibraryView: View {
     private static let home = "home"
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             List(selection: $selection) {
                 Label {
                     Text("Record")
@@ -58,6 +59,15 @@ struct LibraryView: View {
                 }
             }
             .listStyle(.sidebar)
+            .safeAreaInset(edge: .bottom) {
+                Text(AppVersion.label)
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .help("Check for updates from the Earshot menu")
+            }
             .navigationSplitViewColumnWidth(min: 220, ideal: 260)
         } detail: {
             VStack(spacing: 0) {
@@ -83,15 +93,31 @@ struct LibraryView: View {
                     .help("Go to the recording")
                 }
             }
+            ToolbarItem(placement: .navigation) {
+                // An AppKit-hosted window doesn't get SwiftUI's own sidebar button.
+                Button {
+                    withAnimation { columns = columns == .detailOnly ? .all : .detailOnly }
+                } label: {
+                    Label("Toggle Sidebar", systemImage: "sidebar.left")
+                }
+                .help("Show or hide the sidebar")
+            }
+            ToolbarItem(placement: .navigation) {
+                Button { WindowRouter.shared.showMiniRecorder() } label: {
+                    Label("Switch to Mini Recorder", systemImage: "pip.enter")
+                }
+                .help("Close this window and keep a small floating recorder (⇧⌘R)")
+            }
         }
         .onAppear {
             model.reload()
-            if selection == nil { selection = Self.home }
+            // A window opened to show a meeting (e.g. "Open meeting") starts on it.
+            selection = model.takeFocusRequest() ?? selection ?? Self.home
         }
         .onChange(of: selection) { player.stop() }
         .onChange(of: model.homeRequest) { selection = Self.home }
         .onChange(of: model.focusedMeetingRequest) { _, id in
-            if let id { selection = id }
+            if let id { selection = model.takeFocusRequest() ?? id }
         }
         .onChange(of: model.isRecording) { _, isRecording in
             if isRecording { selection = Self.home }

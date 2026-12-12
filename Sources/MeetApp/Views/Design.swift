@@ -72,7 +72,9 @@ enum Languages {
     ]
 
     static func name(for code: String) -> String {
-        all.first { $0.code == code }?.name ?? code
+        all.first { $0.code == code }?.name
+            ?? Locale(identifier: "en").localizedString(forLanguageCode: code)?.capitalized
+            ?? code
     }
 }
 

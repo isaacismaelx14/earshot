@@ -7,7 +7,6 @@ import SwiftUI
 /// The compact recorder window, opened from the menu bar: quick to reach while in a call.
 struct RecordView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     @State private var options = AppModel.RecordingOptions()
     @FocusState private var titleFocused: Bool
     @State private var stopArmed = false
@@ -37,6 +36,17 @@ struct RecordView: View {
             .padding(.horizontal, 32)
             .padding(.top, 36)
             .padding(.bottom, 28)
+        }
+        .overlay(alignment: .topTrailing) {
+            Button { WindowRouter.shared.showLibrary() } label: {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .padding(6)
+            }
+            .buttonStyle(.borderless)
+            .help("Open the full Earshot window")
+            .accessibilityLabel("Open the full Earshot window")
+            .padding(.top, 4)
+            .padding(.trailing, 8)
         }
         .frame(width: 440, height: 600)
         .animation(.spring(duration: 0.5, bounce: 0.2), value: stage)
@@ -141,6 +151,7 @@ struct RecordView: View {
                 Text(options.title.isEmpty ? "Untitled meeting" : options.title)
                     .font(.title3.weight(.semibold))
                     .lineLimit(1)
+                LiveLanguageMenu()
             }
 
             TimelineView(.periodic(from: since, by: 1)) { context in
@@ -223,7 +234,7 @@ struct RecordView: View {
             VStack(spacing: 10) {
                 Button {
                     model.focus(meetingId: id)
-                    openWindow(id: WindowID.library)
+                    WindowRouter.shared.showLibrary()
                 } label: {
                     Text("Open meeting").frame(maxWidth: .infinity)
                 }
