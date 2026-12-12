@@ -26,7 +26,8 @@ public struct SessionFiles: Sendable {
     }
 
     public func newSession(startingAt date: Date = Date()) -> RecordingSession {
-        RecordingSession(directory: root.appendingPathComponent(MeetingCatalog.folderName(for: date)))
+        let taken = Set((try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? [])
+        return RecordingSession(directory: root.appendingPathComponent(MeetingCatalog.folderName(for: date, avoiding: taken)))
     }
 
     public func library() throws -> [MeetingEntry] {
