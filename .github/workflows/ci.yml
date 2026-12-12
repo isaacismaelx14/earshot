@@ -43,7 +43,7 @@ jobs:
         run: ./scripts/bundle-app.sh
 
       - name: Upload the app
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Earshot-${{ github.sha }}
           path: build/Earshot.app
