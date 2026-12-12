@@ -17,6 +17,13 @@ public struct CaptionUpdate: Equatable, Sendable {
     }
 }
 
+extension CaptionUpdate {
+    /// The same update moved later: a recognizer restarted mid-meeting counts from zero again.
+    public func shifted(by seconds: Double) -> CaptionUpdate {
+        CaptionUpdate(track: track, start: start + seconds, end: end + seconds, text: text, isFinal: isFinal)
+    }
+}
+
 /// What a speaker said in one go: settled text plus the words still being recognized.
 public struct CaptionParagraph: Equatable, Sendable {
     public let speaker: String
