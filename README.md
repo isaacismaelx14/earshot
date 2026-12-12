@@ -50,8 +50,8 @@ The first transcription downloads the models once, then works offline:
 Earshot is built from source for now.
 
 ```bash
-git clone <this repository>
-cd <the cloned folder>
+git clone https://github.com/isaacismaelx14/earshot.git
+cd earshot
 ./scripts/bundle-app.sh
 open build/Earshot.app
 ```
