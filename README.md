@@ -36,7 +36,7 @@ Most meeting transcribers send your calls to a server and ask for a subscription
 - Rename speakers, or merge two voices that are really one person.
 - Plays back any line of the transcript from the original audio.
 - Joins several recordings into one meeting.
-- Cancels echo automatically when the call plays on the Mac's speakers.
+- Echo cancellation for calls on the Mac's speakers (beta, off by default).
 - Repairs recordings that were cut off by a crash or a power loss.
 - A menu bar app with a window, plus a command line tool, `meet`.
 
@@ -134,7 +134,7 @@ Sources/meet             the command line tool.
 
 - **Two tracks.** The microphone is you. A Core Audio process tap records everything the other apps play. Keeping them apart means only the system track needs speaker separation.
 - **Transcripts.** Each track is transcribed with WhisperKit. FluidAudio's offline diarizer finds who spoke when on the system track, and each voice is compared with the saved voiceprints by cosine similarity. Unknown voices stay anonymous until you name them.
-- **Echo cancellation.** When the call plays on the Mac's speakers, your microphone hears it too. Earshot then records with the built-in microphone in voice-processing mode and feeds it the call audio as the reference, so the echo is removed. With headphones it records the microphone you chose.
+- **Echo cancellation (beta, off by default).** Turn it on in Settings. When the call plays on the Mac's speakers, your microphone hears it too. Earshot then records with the built-in microphone in voice-processing mode and feeds it the call audio as the reference, so the echo is removed. With headphones it records the microphone you chose. It can mute the call's sound; please [open an issue](https://github.com/isaacismaelx14/earshot/issues/new) if it fails for you.
 - **Live captions.** Apple's SpeechAnalyzer recognizes both tracks as they arrive and a caption board shows the guesses word by word. The final transcript replaces them when you stop.
 - **Crash recovery.** If a recording ends without closing its WAV files, Earshot repairs the headers the next time it reads them.
 
