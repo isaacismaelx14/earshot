@@ -19,6 +19,7 @@ struct TranscribeMeetingTests {
         init(_ stored: [Voiceprint]) { self.stored = stored }
         func all() throws -> [Voiceprint] { stored }
         func save(_ voiceprint: Voiceprint) throws { stored.append(voiceprint) }
+        func replaceAll(with voiceprints: [Voiceprint]) throws { stored = voiceprints }
     }
 
     let session = RecordingSession(directory: URL(fileURLWithPath: "/tmp/meeting"))

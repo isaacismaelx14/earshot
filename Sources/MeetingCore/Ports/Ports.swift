@@ -14,6 +14,8 @@ public protocol Diarizer: Sendable {
 public protocol VoiceprintStore: Sendable {
     func all() throws -> [Voiceprint]
     func save(_ voiceprint: Voiceprint) throws
+    /// Replaces every saved voice, for edits made in Settings.
+    func replaceAll(with voiceprints: [Voiceprint]) throws
 }
 
 /// Captures one audio source into a file until stopped.

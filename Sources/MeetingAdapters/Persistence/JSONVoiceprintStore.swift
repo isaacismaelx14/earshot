@@ -22,11 +22,19 @@ public final class JSONVoiceprintStore: VoiceprintStore, @unchecked Sendable {
 
     public func save(_ voiceprint: Voiceprint) throws {
         lock.lock(); defer { lock.unlock() }
-        let updated = try read().filter { $0.name != voiceprint.name } + [voiceprint]
+        try write(try read().filter { $0.name != voiceprint.name } + [voiceprint])
+    }
+
+    public func replaceAll(with voiceprints: [Voiceprint]) throws {
+        lock.lock(); defer { lock.unlock() }
+        try write(voiceprints)
+    }
+
+    private func write(_ voiceprints: [Voiceprint]) throws {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true
         )
-        try JSONEncoder().encode(updated).write(to: url, options: .atomic)
+        try JSONEncoder().encode(voiceprints).write(to: url, options: .atomic)
     }
 
     private func read() throws -> [Voiceprint] {
