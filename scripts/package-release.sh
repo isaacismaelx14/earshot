@@ -26,7 +26,7 @@ swift build -c release --product meet
 BIN_DIR="$(swift build -c release --show-bin-path)"
 CLI_STAGE="$(mktemp -d)"
 cp "$BIN_DIR/meet" "$CLI_STAGE/meet"
-codesign --force --sign "${SIGN_IDENTITY:--}" "$CLI_STAGE/meet"
+codesign --force --sign "${SIGN_IDENTITY:--}" ${SIGN_KEYCHAIN:+--keychain "$SIGN_KEYCHAIN"} "$CLI_STAGE/meet"
 tar -czf "$DIST/meet-$VERSION-macos-arm64.tar.gz" -C "$CLI_STAGE" meet
 rm -rf "$CLI_STAGE"
 

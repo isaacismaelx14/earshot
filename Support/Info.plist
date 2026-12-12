@@ -15,11 +15,19 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.1.0</string>
+    <string>0.2.0</string>
     <key>CFBundleVersion</key>
     <string>1</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.2</string>
+    <key>SUFeedURL</key>
+    <string>https://github.com/isaacismaelx14/earshot/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>u8qZeGiUvjoaxfM+Quj9VgrvITCgLynLmJyEaB7tNgQ=</string>
+    <key>SUEnableAutomaticChecks</key>
+    <true/>
+    <key>SUAutomaticallyUpdate</key>
+    <true/>
     <key>NSSpeechRecognitionUsageDescription</key>
     <string>Earshot shows live captions of your meetings, recognized on this Mac.</string>
     <key>NSMicrophoneUsageDescription</key>

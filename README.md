@@ -68,7 +68,9 @@ The first transcription downloads the models once, then works offline:
 2. Open it and drag **Earshot** to **Applications**.
 3. Open Earshot from Applications.
 
-Releases aren't notarized by Apple yet, so the first time macOS says it can't verify Earshot. Open **System Settings › Privacy & Security**, scroll down and click **Open Anyway**. You only do this once per version.
+Releases aren't notarized by Apple yet, so the first time macOS says it can't verify Earshot. Open **System Settings › Privacy & Security**, scroll down and click **Open Anyway**. You only do this once.
+
+Earshot keeps itself up to date. It checks the latest GitHub release when it opens, downloads a new version in the background and installs it the next time you quit. An update never interrupts a recording. You can also pick **Earshot › Check for Updates…** at any time.
 
 The `meet` command line tool is in the same release, as `meet-x.y.z-macos-arm64.tar.gz`.
 
@@ -139,7 +141,7 @@ Sources/meet             the command line tool.
 ## Privacy
 
 - Audio is recorded to your disk and processed by models that run on your Mac.
-- Earshot has no accounts, no analytics and no server. The only network traffic is the one-time model download from Hugging Face.
+- Earshot has no accounts, no analytics and no server. The only network traffic is the one-time model download from Hugging Face and the update check against this repository's GitHub releases, which sends nothing about you or your meetings. To turn update checks off, run `defaults write dev.local.meet SUEnableAutomaticChecks -bool false`.
 - Voiceprints are stored in `~/Library/Application Support/MeetingTranscriber/voiceprints.json`. Delete the file to forget every voice.
 - Recording other people has legal and social rules that depend on where you live. Tell the people on your call.
 
