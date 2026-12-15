@@ -38,11 +38,15 @@ public actor WhisperKitTranscriber: Transcriber {
         let pipe = try await loadPipeline()
         let options = Self.decodingOptions(language: language)
         let results = try await pipe.transcribe(audioPath: url.path, decodeOptions: options)
-        return results
+        let segments = results
             .flatMap(\.segments)
             // Whisper's own no-speech rule: likely silence and low confidence → hallucination.
             .filter { !($0.noSpeechProb > 0.6 && $0.avgLogprob < -1.0) }
             .map { TimedText(start: Double($0.start), end: Double($0.end), text: $0.text) }
+        // The rule above misses most invented lines; the audio level doesn't.
+        return SilentSegmentFilter.keepingSpeech(segments) { segment in
+            (try? AudioFileInfo.levelDB(url, from: segment.start, to: segment.end)) ?? nil
+        }
     }
 
     /// With no language, WhisperKit only detects one when asked; otherwise it prefills English
