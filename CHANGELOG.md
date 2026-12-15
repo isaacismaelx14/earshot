@@ -4,6 +4,12 @@ All notable changes to Earshot. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-14
+
+### Fixed
+
+- Whisper no longer fills silences with lines like "Thank you.": text over near-silent audio (a muted microphone, or the call while you speak) is dropped. Use **Transcribe again** to clean up existing meetings.
+
 ## [0.2.1] - 2026-12-12
 
 ### Added
@@ -57,7 +63,8 @@ First public release.
 - Menu bar app with a main window and a compact recorder window.
 - The `meet` command line tool.
 
-[Unreleased]: https://github.com/isaacismaelx14/earshot/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/isaacismaelx14/earshot/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/isaacismaelx14/earshot/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/isaacismaelx14/earshot/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/isaacismaelx14/earshot/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/isaacismaelx14/earshot/releases/tag/v0.1.0
